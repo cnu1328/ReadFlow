@@ -23,8 +23,10 @@ export function spokenForm(text: string): string {
  * estimate which word is being spoken when the voice reports no word timing.
  */
 export function tokenWeight(spoken: string): number {
-  const letters = spoken.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
-  let weight = Math.max(letters, 1) + 1;
+  const letters = spoken.match(/\p{L}/gu)?.length ?? 0;
+  // Numbers are read as words ("2024" is "twenty twenty-four"): a digit takes about three letters' time.
+  const digits = spoken.match(/\p{N}/gu)?.length ?? 0;
+  let weight = Math.max(letters + digits * 3, 1) + 1;
   if (/[.!?…]["'”’)\]]*$/.test(spoken)) weight += 5;
   else if (/[,;:]["'”’)\]]*$/.test(spoken)) weight += 3;
   else if (/[—–]$/.test(spoken)) weight += 2;

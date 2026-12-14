@@ -25,8 +25,21 @@ export function useHydrated(): boolean {
 const subscribeEngine = (listener: () => void) => getEngine().subscribe(listener);
 const getEngineSnapshot = () => getEngine().getSnapshot();
 
+/** The whole engine state: re-renders on every spoken word. */
 export function useEngineState(): EngineSnapshot {
   return useSyncExternalStore(subscribeEngine, getEngineSnapshot, () => SERVER_ENGINE_SNAPSHOT);
+}
+
+/**
+ * One value of the engine state (return a primitive): re-renders only when
+ * that value changes, not on every word.
+ */
+export function useEngineSelector<T>(select: (snapshot: EngineSnapshot) => T): T {
+  return useSyncExternalStore(
+    subscribeEngine,
+    () => select(getEngine().getSnapshot()),
+    () => select(SERVER_ENGINE_SNAPSHOT),
+  );
 }
 
 export function useVoices(): VoiceState {

@@ -4,6 +4,7 @@ import {
   firstReadableToken,
   isSkipped,
   maxCharsForRate,
+  nextWordUnits,
   type PlanOptions,
   planChunk,
   sentenceStart,
@@ -41,11 +42,13 @@ export interface EngineOptions {
   now?: () => number;
   /** Language hint used when no voice is selected. */
   fallbackLang?: string;
+  /** What is known about how fast each voice speaks (for example restored from storage). */
+  timing?: TimingModel;
 }
 
 const START_TIMEOUT_MS = 4000;
 const RESTART_DELAY_MS = 60;
-const TICK_MS = 50;
+/** Without a boundary event for this long (at rate 1), estimate the word from elapsed time instead. */
 const BOUNDARY_FRESH_MS = 1200;
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -85,7 +88,7 @@ export class ReadAloudEngine {
   private snapshot: EngineSnapshot = IDLE;
   private readonly listeners = new Set<() => void>();
   private readonly highlighters = new Set<HighlightListener>();
-  private readonly timingModel = new TimingModel();
+  private readonly timingModel: TimingModel;
   private readonly boundaryVoices = new Map<string, boolean>();
   private voice: VoiceLike | null = null;
   private rate = 1;
@@ -93,7 +96,8 @@ export class ReadAloudEngine {
   private generation = 0;
   private active: UtteranceLike | null = null;
   private readonly timers = new Set<Timer>();
-  private ticker: ReturnType<typeof setInterval> | null = null;
+  /** Fires when the next word is due, to move an estimated highlight. */
+  private progressTimer: Timer | null = null;
   private readonly now: () => number;
   private readonly fallbackLang: string;
 
@@ -103,6 +107,7 @@ export class ReadAloudEngine {
   ) {
     this.now = options.now ?? (() => (typeof performance !== "undefined" ? performance.now() : Date.now()));
     this.fallbackLang = options.fallbackLang ?? "en-US";
+    this.timingModel = options.timing ?? new TimingModel();
     // Some browsers keep speaking after a reload: start from silence.
     try {
       api?.synth.cancel();
@@ -369,9 +374,13 @@ export class ReadAloudEngine {
 
     const voiceKey = this.voiceKey();
     const rate = this.rate;
+    // How fast this voice speaks at this rate, learned from the utterances it has finished.
+    const pace = this.timingModel.pace(voiceKey, rate);
+    const unitsPerMs = pace.unitsPerSecond / 1000;
+    const boundaryFreshMs = BOUNDARY_FRESH_MS / rate;
     let startedAt = -1;
     let lastBoundaryAt = -1;
-    let anchorIndex = chunk.from;
+    let anchorUnits = 0;
     let anchorAt = -1;
     let stallChecks = 0;
 
@@ -384,51 +393,73 @@ export class ReadAloudEngine {
         return;
       }
       // The browser stopped without telling us (a known Chrome issue): continue with the next sentence.
-      this.stopTicker();
+      this.stopProgress();
       this.active = null;
       api.synth.cancel();
       this.later(() => this.speakFrom(chunk.to, generation), RESTART_DELAY_MS);
     };
 
-    utterance.onstart = () => {
-      if (!isActive() || startedAt >= 0) return;
+    /**
+     * Moves the highlight to the word the voice has reached by now (estimated
+     * from the elapsed time), then sleeps until the next word is due, so the
+     * highlight changes exactly on time rather than on a polling tick.
+     * Boundary events from the voice take precedence while they keep coming.
+     */
+    const advance = () => {
+      if (!isActive()) return;
+      const time = this.now();
+      if (lastBoundaryAt >= 0 && time - lastBoundaryAt < boundaryFreshMs) {
+        this.scheduleProgress(advance, lastBoundaryAt + boundaryFreshMs - time);
+        return;
+      }
+      const units = anchorUnits + (time - anchorAt) * unitsPerMs;
+      const index = tokenAtUnits(chunk, units);
+      if (index > this.snapshot.current) this.setCurrent(index);
+      const next = nextWordUnits(chunk, index);
+      // After the last word, the `end` event moves on to the next utterance.
+      if (next !== null) this.scheduleProgress(advance, (next - units) / unitsPerMs);
+    };
+
+    const markStarted = () => {
       startedAt = this.now();
       anchorAt = startedAt;
-      const expectedMs = (chunk.totalUnits / (this.timingModel.unitsPerSecond(voiceKey) * rate)) * 1000;
+      anchorUnits = 0;
+      const expectedMs = (pace.overhead + chunk.totalUnits / pace.unitsPerSecond) * 1000;
       this.later(onStall, expectedMs * 2.5 + 4000);
-      // Estimate progress from elapsed time. Fresh boundary events from the voice take precedence.
-      this.startTicker(() => {
-        if (!isActive()) return;
-        const time = this.now();
-        if (lastBoundaryAt >= 0 && time - lastBoundaryAt < BOUNDARY_FRESH_MS / rate) return;
-        const unitsPerMs = (this.timingModel.unitsPerSecond(voiceKey) * rate) / 1000;
-        const index = tokenAtUnits(chunk, unitsBefore(chunk, anchorIndex) + (time - anchorAt) * unitsPerMs);
-        if (index > this.snapshot.current) this.setCurrent(index);
-      });
+    };
+
+    utterance.onstart = () => {
+      if (!isActive() || startedAt >= 0) return;
+      markStarted();
+      advance();
     };
 
     utterance.onboundary = (event) => {
       if (!isActive()) return;
       if (event.name && event.name !== "word") return;
       if (typeof event.charIndex !== "number") return;
+      if (startedAt < 0) {
+        // Speaking without a `start` event: treat the first word as the start.
+        markStarted();
+        this.scheduleProgress(advance, boundaryFreshMs);
+      }
       lastBoundaryAt = this.now();
       if (this.boundaryVoices.get(voiceKey) !== true) {
         this.boundaryVoices.set(voiceKey, true);
         this.update({ timing: "exact" });
       }
       const index = tokenAtChar(chunk, event.charIndex);
-      anchorIndex = index;
+      anchorUnits = unitsBefore(chunk, index);
       anchorAt = lastBoundaryAt;
       this.setCurrent(index);
     };
 
     utterance.onend = () => {
       if (!isActive()) return;
-      this.stopTicker();
       this.clearTimers();
       this.active = null;
       if (startedAt >= 0) {
-        this.timingModel.record(voiceKey, chunk.totalUnits, (this.now() - startedAt) / 1000, rate);
+        this.timingModel.record(voiceKey, rate, chunk.totalUnits, (this.now() - startedAt) / 1000);
         if (lastBoundaryAt < 0 && chunk.words >= 4 && !this.boundaryVoices.has(voiceKey)) {
           this.boundaryVoices.set(voiceKey, false);
           this.update({ timing: "estimated" });
@@ -503,16 +534,23 @@ export class ReadAloudEngine {
   private clearTimers(): void {
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.clear();
-    this.stopTicker();
+    this.stopProgress();
   }
 
-  private startTicker(tick: () => void): void {
-    this.stopTicker();
-    this.ticker = setInterval(tick, TICK_MS);
+  private scheduleProgress(callback: () => void, ms: number): void {
+    this.stopProgress();
+    // One millisecond late rather than early, so the timer lands just past the word boundary.
+    this.progressTimer = setTimeout(
+      () => {
+        this.progressTimer = null;
+        callback();
+      },
+      Math.max(1, Math.ceil(ms) + 1),
+    );
   }
 
-  private stopTicker(): void {
-    if (this.ticker !== null) clearInterval(this.ticker);
-    this.ticker = null;
+  private stopProgress(): void {
+    if (this.progressTimer !== null) clearTimeout(this.progressTimer);
+    this.progressTimer = null;
   }
 }

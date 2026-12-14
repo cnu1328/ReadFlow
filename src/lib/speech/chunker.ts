@@ -47,9 +47,14 @@ function endsClause(text: string): boolean {
   return CLAUSE_END.test(text);
 }
 
-/** Utterance length cap. Slower speech gets shorter chunks so each stays well under ~12 seconds. */
+/**
+ * Utterance length cap. Slower speech gets shorter chunks so each stays well
+ * under ~12 seconds. Faster speech does not get longer ones: every utterance
+ * boundary re-synchronizes an estimated highlight, so long utterances would let
+ * it drift further.
+ */
 export function maxCharsForRate(rate: number): number {
-  return Math.min(280, Math.max(80, Math.round(160 * rate)));
+  return Math.min(160, Math.max(80, Math.round(160 * rate)));
 }
 
 export function isSkipped(segment: Segment, options: Pick<PlanOptions, "skipCode">): boolean {
@@ -154,6 +159,14 @@ export function tokenAtUnits(chunk: Chunk, units: number): number {
     if (chunk.starts[k] >= 0 && chunk.cumulative[k] > units) return chunk.from + k;
   }
   return lastSpoken(chunk);
+}
+
+/** Weight units at which the next spoken token after `index` starts, or null when `index` is the last one. */
+export function nextWordUnits(chunk: Chunk, index: number): number | null {
+  for (let k = Math.max(0, index - chunk.from + 1); k < chunk.starts.length; k++) {
+    if (chunk.starts[k] >= 0) return k > 0 ? chunk.cumulative[k - 1] : 0;
+  }
+  return null;
 }
 
 /** Cumulative weight spoken before token `index` of the chunk. */

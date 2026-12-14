@@ -10,7 +10,7 @@ import { Reader } from "@/components/reader/Reader";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { Sheet } from "@/components/ui/Sheet";
 import { useShortcuts } from "@/hooks/use-shortcuts";
-import { useEngineState, useHydrated, usePersisted, useVoices } from "@/hooks/use-stores";
+import { useEngineSelector, useHydrated, usePersisted, useVoices } from "@/hooks/use-stores";
 import { useWakeLock } from "@/hooks/use-wake-lock";
 import { getDoc } from "@/lib/document/parse";
 import type { InputFormat } from "@/lib/document/types";
@@ -38,7 +38,9 @@ export function ReadFlowApp() {
   const session = usePersisted(sessionStore);
   const settings = usePersisted(settingsStore);
   const voices = useVoices();
-  const engineState = useEngineState();
+  // Only what this component shows: subscribing to the whole state would re-render the app on every word.
+  const status = useEngineSelector((state) => state.status);
+  const engineError = useEngineSelector((state) => state.error);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dismissedError, setDismissedError] = useState<string | null>(null);
 
@@ -97,7 +99,7 @@ export function ReadFlowApp() {
     };
   }, []);
 
-  useWakeLock(engineState.status === "playing");
+  useWakeLock(status === "playing");
 
   useShortcuts(reading, {
     toggle: () => getEngine().toggle(),
@@ -137,7 +139,7 @@ export function ReadFlowApp() {
     window.scrollTo({ top: 0 });
   }, []);
 
-  const error = engineState.error && engineState.error !== dismissedError ? engineState.error : null;
+  const error = engineError && engineError !== dismissedError ? engineError : null;
   const unsupported = hydrated && !getEngine().supported;
 
   return (

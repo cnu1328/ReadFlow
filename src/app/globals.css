@@ -696,11 +696,12 @@ body {
   color: var(--accent-ink);
 }
 
-/* Words: clickable, highlighted while spoken. */
+/* Words: clickable, highlighted while spoken. No transition: the marker has to
+   land on a word the moment the voice reaches it (at 2× a word lasts ~0.2 s), and
+   a fade would leave it trailing behind. */
 .rf-reader .w {
   border-radius: 0.28em;
   cursor: pointer;
-  transition: background-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
 }
 @media (hover: hover) {
   .rf-reader .w:hover {
@@ -751,8 +752,8 @@ body {
   opacity: 0;
   pointer-events: none;
   transition:
-    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    height 220ms ease,
+    transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 120ms ease,
     opacity 200ms ease;
 }
 .rf-pointer.on {

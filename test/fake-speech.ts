@@ -14,6 +14,19 @@ export interface FakeSpeechOptions {
   /** Delay before `getVoices()` returns the voices (then `voiceschanged` fires). */
   voicesDelayMs?: number;
   voices?: Array<{ name: string; lang: string; voiceURI?: string; localService?: boolean; default?: boolean }>;
+  /**
+   * How words are timed. "chars" (default): word k starts at its character
+   * offset × `msPerChar`. "natural": like a real voice, each word lasts
+   * (letters + 1) × `msPerChar` and punctuation adds a pause. These numbers
+   * differ from the engine's own estimate, which has to learn the pace.
+   */
+  timeline?: "chars" | "natural";
+  /** Silence between `start` and the first word, in ms. Not scaled by the rate. */
+  leadMs?: number;
+  /** Silence between the last word and `end`, in ms. Not scaled by the rate. */
+  trailMs?: number;
+  /** The voice speeds up by rate^rateExponent instead of by the rate itself (default 1). */
+  rateExponent?: number;
 }
 
 export interface FakeSpeechLog {
@@ -21,12 +34,18 @@ export interface FakeSpeechLog {
   spoken: string[];
   /** Number of `cancel()` calls. */
   cancels: number;
+  /** When each word was actually spoken (`at` from Date.now()), whether or not boundary events are sent. */
+  words: Array<{ utterance: number; charIndex: number; text: string; at: number }>;
 }
 
 export function installFakeSpeech(options: FakeSpeechOptions = {}, target: Record<string, unknown> = globalThis as never): FakeSpeechLog {
   const msPerChar = options.msPerChar ?? 10;
   const boundaries = options.boundaries ?? true;
   const voicesDelayMs = options.voicesDelayMs ?? 0;
+  const timeline = options.timeline ?? "chars";
+  const leadMs = options.leadMs ?? 0;
+  const trailMs = options.trailMs ?? 0;
+  const rateExponent = options.rateExponent ?? 1;
   const voiceList = (
     options.voices ?? [
       { name: "Test Samantha", lang: "en-US", localService: true, default: true },
@@ -41,7 +60,7 @@ export function installFakeSpeech(options: FakeSpeechOptions = {}, target: Recor
     default: voice.default ?? false,
   }));
 
-  const log: FakeSpeechLog = { spoken: [], cancels: 0 };
+  const log: FakeSpeechLog = { spoken: [], cancels: 0, words: [] };
   type Handler = ((event: Record<string, unknown>) => void) | null;
 
   class FakeUtterance {
@@ -145,24 +164,39 @@ export function installFakeSpeech(options: FakeSpeechOptions = {}, target: Recor
       return;
     }
     synth.speaking = true;
-    const perChar = msPerChar / (utterance.rate || 1);
+    const perChar = msPerChar / Math.pow(utterance.rate || 1, rateExponent);
+    // When each word starts, in ms after `start`, and when the utterance ends.
+    const schedule: Array<{ charIndex: number; text: string; at: number }> = [];
+    const pattern = /\S+/g;
+    let match: RegExpExecArray | null;
+    let clock = leadMs;
+    while ((match = pattern.exec(utterance.text))) {
+      const text = match[0];
+      if (timeline === "natural") {
+        schedule.push({ charIndex: match.index, text, at: clock });
+        const pause = /[.!?]["')\]]*$/.test(text) ? 6 : /[,;:]["')\]]*$/.test(text) ? 4 : 0;
+        clock += ((text.match(/[A-Za-z0-9]/g) ?? []).length + 1 + pause) * perChar;
+      } else {
+        schedule.push({ charIndex: match.index, text, at: leadMs + match.index * perChar });
+      }
+    }
+    const endAt = (timeline === "natural" ? clock : leadMs + utterance.text.length * perChar + 5) + trailMs;
     timers.push(
       setTimeout(() => {
         if (current !== utterance) return;
         log.spoken.push(utterance.text);
+        const id = log.spoken.length - 1;
         utterance.dispatch("start", {});
-        if (boundaries) {
-          const words = /\S+/g;
-          let match: RegExpExecArray | null;
-          while ((match = words.exec(utterance.text))) {
-            const charIndex = match.index;
-            const charLength = match[0].length;
-            timers.push(
-              setTimeout(() => {
-                if (current === utterance) utterance.dispatch("boundary", { name: "word", charIndex, charLength });
-              }, charIndex * perChar),
-            );
-          }
+        for (const word of schedule) {
+          timers.push(
+            setTimeout(() => {
+              if (current !== utterance) return;
+              log.words.push({ utterance: id, charIndex: word.charIndex, text: word.text, at: Date.now() });
+              if (boundaries) {
+                utterance.dispatch("boundary", { name: "word", charIndex: word.charIndex, charLength: word.text.length });
+              }
+            }, word.at),
+          );
         }
         timers.push(
           setTimeout(() => {
@@ -172,7 +206,7 @@ export function installFakeSpeech(options: FakeSpeechOptions = {}, target: Recor
             utterance.dispatch("end", { charIndex: utterance.text.length });
             // The end handler may already have queued and started the next utterance.
             if (!current) startNext();
-          }, utterance.text.length * perChar + 5),
+          }, endAt),
         );
       }, 5),
     );

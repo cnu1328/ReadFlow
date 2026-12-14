@@ -106,6 +106,10 @@ test("estimates word positions when the voice sends no word events", async ({ pa
   await open(page, { boundaries: false, msPerChar: 40 });
   await pasteAndListen(page, "Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu.");
   await expect.poll(() => currentIndex(page)).toBeGreaterThan(2);
+  // How fast the voice spoke is remembered, so the next visit is in step from the first sentence.
+  const learnedVoices = () =>
+    page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("readflow:timing") ?? "{}").voices ?? {}).length);
+  await expect.poll(learnedVoices, { timeout: 10_000 }).toBeGreaterThan(0);
 });
 
 test("shows a Now reading caption after scrolling away, and jumps back", async ({ page }) => {

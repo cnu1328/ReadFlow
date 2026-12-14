@@ -37,7 +37,8 @@ ReadFlow is a frontend-only read-aloud app: paste text or Markdown, hear it with
   Markdown goes through mdast and GFM. Never render input with `dangerouslySetInnerHTML`. `ReadDoc.key` (format + text hash) identifies a document for saved reading positions.
 - `src/lib/speech/engine.ts`: `ReadAloudEngine`, a framework-free state machine (idle/playing/paused/finished) around an injectable `SpeechApi`.
   - It speaks one chunk from `chunker.ts` at a time.
-  - It maps `boundary` events to tokens, or estimates them with `timing.ts`.
+  - It maps `boundary` events to tokens. Without them, it estimates the word from elapsed time and schedules a timer for the moment the next word is due (no polling).
+  - `timing.ts` (`TimingModel`) learns each voice's pace per rate from finished utterances, fitting `seconds = overhead + units / unitsPerSecond`. The overhead (silence around each utterance) must stay out of the pace, or the highlight falls behind at higher rates. Unseen rates are extrapolated with a learned `rate^k`. The model is saved in localStorage (`readflow:timing`) by `instance.ts`.
   - Every seek, resume, speed or voice change is `cancel()` followed by speaking from a token index.
   - A generation counter plus the `active` utterance guard against stale events.
   - The first `speak()` must stay synchronous inside the user's click, because iOS requires it.
@@ -52,4 +53,6 @@ ReadFlow is a frontend-only read-aloud app: paste text or Markdown, hear it with
 
 - The CSS build (Lightning CSS) merges vendor-prefixed duplicates. Write only the standard property (for example `backdrop-filter`), because if both forms are written it may keep only the prefixed one. Check the built CSS in `out/_next/static/chunks/*.css` when in doubt.
 - Cache Components and Partial Prefetching do not work with static export; keep them off.
-- Headless browsers have no voices. Tests inject the fake in `test/fake-speech.ts` (`page.addInitScript(installFakeSpeech, options)`). Its options control the speed (`msPerChar`), whether boundary events fire, voice loading delays and the voice list.
+- Word highlights have no CSS transition on purpose: at 2× a word lasts about 0.2 s, and a fade made the marker trail the voice.
+- `ReadFlowApp` reads engine state with `useEngineSelector` (status, error) so the app does not re-render on every word. Only small components use `useEngineState`.
+- Headless browsers have no voices. Tests inject the fake in `test/fake-speech.ts` (`page.addInitScript(installFakeSpeech, options)`). Its options control the speed (`msPerChar`), whether boundary events fire, voice loading delays and the voice list. For timing tests, `timeline: "natural"`, `leadMs`/`trailMs` and `rateExponent` make it behave like a real voice, and `log.words` records when each word was really spoken.

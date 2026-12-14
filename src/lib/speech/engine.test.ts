@@ -52,6 +52,72 @@ describe("ReadAloudEngine", () => {
     expect(engine.getSnapshot()).toMatchObject({ status: "finished", timing: "estimated" });
   });
 
+  describe("with a voice that reports no word positions", () => {
+    const STORY = [
+      "The rain had stopped by noon.",
+      "Mira packed her notebook, two pencils, and the old brass compass her grandfather had left her, then walked down to the harbour.",
+      "Gulls circled.",
+      "The ferry was late again, so she sat on the sea wall and watched the boats come in one by one, engines coughing in the cold air.",
+      "A man in a yellow coat waved.",
+      "She waved back without thinking, and only later wondered who he was.",
+      "When the ferry finally arrived, it was nearly empty.",
+      "She chose a seat by the window, opened the notebook, and began to write about the island she had not seen for eleven years.",
+      "The engines rumbled.",
+      "By the time the cliffs appeared, she had filled four pages.",
+    ].join(" ");
+    // Like a real voice: its own word durations, silence around every sentence, and faster than asked at high rates.
+    const VOICE: FakeSpeechOptions = { boundaries: false, timeline: "natural", msPerChar: 62, leadMs: 40, trailMs: 320, rateExponent: 1.3 };
+
+    /** How late (ms, negative = early) the highlight reached each word the voice said from `since` on. */
+    function lags(log: ReturnType<typeof setup>["log"], marks: Array<{ at: number; index: number }>, firstToken: number, since: number) {
+      const said = log.words.filter((word) => word.at >= since);
+      return said.map((word, i) => {
+        const reached = marks.find((mark) => mark.index >= firstToken + i && mark.at >= since);
+        return { utterance: word.utterance, lag: reached ? reached.at - word.at : Infinity };
+      });
+    }
+
+    function start(rate: number) {
+      const context = setup(VOICE);
+      const marks: Array<{ at: number; index: number }> = [];
+      context.engine.addHighlighter({ onWord: (index) => marks.push({ at: Date.now(), index }), onSentence: () => {} });
+      context.engine.load(parseInput(STORY, "plain"));
+      context.engine.setRate(rate);
+      return { ...context, marks };
+    }
+
+    it.each([1, 1.5, 2])("keeps the estimated highlight on the spoken word at %s×", (rate) => {
+      const { engine, log, marks } = start(rate);
+      engine.play();
+      vi.advanceTimersByTime(120_000);
+      expect(engine.getSnapshot().status).toBe("finished");
+      // After three sentences to learn the voice, every word is highlighted within 0.1 s of being spoken.
+      const measured = lags(log, marks, 0, 0).filter((word) => word.utterance >= 3);
+      expect(measured.length).toBeGreaterThan(50);
+      for (const { lag } of measured) {
+        expect(lag).toBeLessThan(100);
+        expect(lag).toBeGreaterThan(-150);
+      }
+    });
+
+    it("catches up within a sentence after a speed change", () => {
+      const { engine, log, marks } = start(1);
+      engine.play();
+      while (log.spoken.length < 4) vi.advanceTimersByTime(5);
+      vi.advanceTimersByTime(700);
+      const firstToken = engine.getSnapshot().current;
+      const since = Date.now();
+      engine.setRate(1.5);
+      vi.advanceTimersByTime(120_000);
+      const measured = lags(log, marks, firstToken, since);
+      const switched = measured[0].utterance;
+      // The rest of the interrupted sentence is spoken at a speed this voice has not used yet; after it, the pace is known.
+      const later = measured.filter((word) => word.utterance > switched);
+      expect(later.length).toBeGreaterThan(40);
+      for (const { lag } of later) expect(lag).toBeLessThan(100);
+    });
+  });
+
   it("jumps to a clicked word during playback and ignores events from the cancelled sentence", () => {
     const { engine, log, words } = setup();
     engine.load(parseInput(TEXT, "plain"));
