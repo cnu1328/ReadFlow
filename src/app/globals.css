@@ -1,0 +1,975 @@
+@import "tailwindcss";
+
+/* Dark mode follows the `dark` class on <html> (set before paint by layout.tsx). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------ theme tokens */
+
+:root {
+  --bg: #f6f4ef;
+  --bg-elev: #fbfaf6;
+  --surface: #ffffff;
+  --surface-2: #efebe3;
+  --ink: #1f1d1a;
+  --ink-2: #4f4a42;
+  --ink-3: #857e72;
+  --line: #e4ded2;
+  --line-strong: #d2cab9;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-ink: #ffffff;
+  --accent-soft: rgb(79 70 229 / 0.1);
+  --mark: #ffd84d;
+  --mark-ink: #1b1607;
+  --mark-glow: rgb(255 196 0 / 0.45);
+  --sentence: rgb(255 208 0 / 0.17);
+  --code-bg: #f0ece3;
+  --shadow-sm: 0 1px 2px rgb(40 30 10 / 0.06);
+  --shadow: 0 1px 2px rgb(40 30 10 / 0.05), 0 10px 30px -6px rgb(40 30 10 / 0.12);
+  --glass: rgb(251 250 246 / 0.82);
+  --glass-strong: rgb(251 250 246 / 0.95);
+  --player-h: 76px;
+}
+
+.dark {
+  --bg: #0f1013;
+  --bg-elev: #15161a;
+  --surface: #1a1b20;
+  --surface-2: #23252b;
+  --ink: #e9e6df;
+  --ink-2: #b8b3a9;
+  --ink-3: #807b72;
+  --line: #2a2c33;
+  --line-strong: #3b3e47;
+  --accent: #8b8dfa;
+  --accent-hover: #a6a8ff;
+  --accent-ink: #0c0c1a;
+  --accent-soft: rgb(139 141 250 / 0.15);
+  --mark: #f7c948;
+  --mark-ink: #15110a;
+  --mark-glow: rgb(247 201 72 / 0.3);
+  --sentence: rgb(247 201 72 / 0.12);
+  --code-bg: #202228;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 14px 36px -8px rgb(0 0 0 / 0.55);
+  --glass: rgb(21 22 26 / 0.82);
+  --glass-strong: rgb(21 22 26 / 0.95);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-elev: var(--bg-elev);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-literata), "Iowan Old Style", Charter, Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+/* ------------------------------------------------------------------- base */
+
+html {
+  scroll-padding-top: 5rem;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.rf-gradient-text {
+  background: linear-gradient(100deg, #6366f1, #a855f7 60%, #ec4899);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ----------------------------------------------------------------- header */
+
+.rf-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--glass);
+  backdrop-filter: saturate(1.6) blur(14px);
+  border-bottom: 1px solid var(--line);
+  padding-top: env(safe-area-inset-top);
+}
+
+/* ---------------------------------------------------------------- buttons */
+
+.rf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 150ms, color 150ms, border-color 150ms, box-shadow 150ms, transform 80ms;
+  cursor: pointer;
+  user-select: none;
+}
+.rf-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.rf-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.rf-btn--sm {
+  height: 2.1rem;
+  padding: 0 0.7rem;
+  font-size: 0.85rem;
+  border-radius: 0.65rem;
+}
+.rf-btn--primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+.rf-btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.rf-btn--secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-sm);
+}
+.rf-btn--secondary:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.rf-btn--ghost {
+  color: var(--ink-2);
+}
+.rf-btn--ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.rf-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  color: var(--ink-2);
+  transition: background-color 150ms, color 150ms;
+  cursor: pointer;
+}
+.rf-icon-btn:hover:not(:disabled),
+.rf-icon-btn.is-active {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.rf-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Segmented control */
+.rf-seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 0.8rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.rf-seg.w-full > .rf-seg-btn {
+  flex: 1;
+}
+.rf-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 0.6rem;
+  font-size: 0.83rem;
+  font-weight: 550;
+  color: var(--ink-2);
+  white-space: nowrap;
+  transition: background-color 150ms, color 150ms, box-shadow 150ms;
+  cursor: pointer;
+}
+.rf-seg-btn:hover {
+  color: var(--ink);
+}
+.rf-seg-btn.is-on {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--line);
+}
+
+/* Chips (voice gender) and pills (player) */
+.rf-chip,
+.rf-preset {
+  height: 2rem;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 0.83rem;
+  font-weight: 550;
+  color: var(--ink-2);
+  background: var(--surface);
+  transition: all 150ms;
+  cursor: pointer;
+}
+.rf-preset {
+  padding: 0;
+  border-radius: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+.rf-chip:hover:not(:disabled),
+.rf-preset:hover {
+  color: var(--ink);
+  border-color: var(--ink-3);
+}
+.rf-chip.is-on,
+.rf-preset.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.rf-chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.rf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.4rem;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  transition: all 150ms;
+  cursor: pointer;
+  min-width: 0;
+}
+.rf-pill:hover,
+.rf-pill.is-on {
+  color: var(--ink);
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+/* Switch */
+.rf-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  cursor: pointer;
+}
+.rf-switch {
+  position: relative;
+  flex: none;
+  width: 2.6rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background-color 180ms;
+  cursor: pointer;
+}
+.rf-switch.is-on {
+  background: var(--accent);
+}
+.rf-switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(1.5rem - 6px);
+  height: calc(1.5rem - 6px);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: transform 180ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.rf-switch.is-on .rf-switch-knob {
+  transform: translateX(1.1rem);
+}
+
+/* Range slider */
+.rf-range {
+  appearance: none;
+  height: 1.5rem;
+  background: transparent;
+  cursor: pointer;
+  --track: var(--line-strong);
+}
+.rf-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
+}
+.rf-range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
+}
+.rf-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 999px;
+  background: var(--accent);
+  border: 3px solid var(--surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+.rf-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  border: 3px solid var(--surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+
+.rf-select {
+  width: 100%;
+  height: 2.6rem;
+  padding: 0 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+.rf-kbd {
+  display: inline-block;
+  min-width: 1.8rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  background: var(--surface);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+/* --------------------------------------------------------------- editor */
+
+.rf-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.rf-textarea {
+  display: block;
+  width: 100%;
+  min-height: 42vh;
+  max-height: 70vh;
+  padding: 1.1rem 1.25rem;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px; /* 16px stops iOS from zooming in on focus */
+  line-height: 1.65;
+  resize: vertical;
+  field-sizing: content;
+}
+@supports (field-sizing: content) {
+  /* The box grows with its text, so the resize grip is just clutter. */
+  .rf-textarea {
+    resize: none;
+  }
+}
+.rf-textarea:focus {
+  outline: none;
+}
+.rf-textarea::placeholder {
+  color: var(--ink-3);
+}
+
+.rf-hint {
+  display: flex;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+}
+
+.rf-notice {
+  display: flex;
+  gap: 0.65rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.9rem;
+  background: var(--accent-soft);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.rf-notice--warning {
+  background: color-mix(in srgb, #f59e0b 13%, transparent);
+  border-color: color-mix(in srgb, #f59e0b 35%, transparent);
+}
+
+/* ---------------------------------------------------------------- reader */
+
+.rf-reader {
+  position: relative;
+  font-family: var(--font-serif);
+  line-height: 1.75;
+  color: var(--ink);
+  overflow-wrap: break-word;
+  font-optical-sizing: auto;
+}
+.rf-reader[data-font="sans"] {
+  font-family: var(--font-sans);
+  line-height: 1.7;
+}
+
+.rf-reader p {
+  margin: 0 0 1.05em;
+}
+.rf-reader h1,
+.rf-reader h2,
+.rf-reader h3,
+.rf-reader h4,
+.rf-reader h5,
+.rf-reader h6 {
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.rf-reader h1 {
+  font-size: 2.05em;
+  margin: 0 0 0.6em;
+}
+.rf-reader h2 {
+  font-size: 1.5em;
+  margin: 1.6em 0 0.55em;
+}
+.rf-reader h3 {
+  font-size: 1.24em;
+  margin: 1.45em 0 0.45em;
+}
+.rf-reader h4,
+.rf-reader h5,
+.rf-reader h6 {
+  font-size: 1.05em;
+  margin: 1.3em 0 0.35em;
+}
+.rf-reader > :first-child + h1,
+.rf-reader > :first-child + h2 {
+  margin-top: 0;
+}
+
+.rf-reader ul,
+.rf-reader ol {
+  margin: 0 0 1.05em;
+  padding-left: 1.5em;
+}
+.rf-reader ul {
+  list-style: disc;
+}
+.rf-reader ol {
+  list-style: decimal;
+}
+.rf-reader ul ul {
+  list-style: circle;
+}
+.rf-reader li {
+  margin: 0.3em 0;
+  padding-left: 0.2em;
+}
+.rf-reader li::marker {
+  color: var(--ink-3);
+}
+.rf-reader li > p {
+  margin: 0;
+}
+.rf-reader [data-spread] > li > p {
+  margin-bottom: 0.65em;
+}
+.rf-reader li > ul,
+.rf-reader li > ol {
+  margin: 0.3em 0 0;
+}
+.rf-reader li.rf-task-item {
+  list-style: none;
+  margin-left: -1.35em;
+}
+
+.rf-reader blockquote {
+  margin: 0 0 1.2em;
+  padding: 0.15em 0 0.15em 1.1em;
+  border-left: 3px solid var(--accent);
+  color: var(--ink-2);
+  font-style: italic;
+}
+.rf-reader blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.rf-reader strong {
+  font-weight: 700;
+}
+.rf-reader del {
+  color: var(--ink-3);
+}
+
+.rf-reader .ic {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  background: var(--code-bg);
+  padding: 0.12em 0;
+}
+.rf-reader .ic-s {
+  padding-left: 0.32em;
+  border-top-left-radius: 0.35em;
+  border-bottom-left-radius: 0.35em;
+}
+.rf-reader .ic-e {
+  padding-right: 0.32em;
+  border-top-right-radius: 0.35em;
+  border-bottom-right-radius: 0.35em;
+}
+
+.rf-reader pre {
+  position: relative;
+  margin: 0 0 1.3em;
+  padding: 1.1em 1.2em;
+  border-radius: 0.9rem;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  line-height: 1.65;
+  white-space: pre;
+  overflow-x: auto;
+  tab-size: 2;
+}
+.rf-code-lang {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.7rem;
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  user-select: none;
+}
+
+.rf-reader .lnk {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.rf-linkout {
+  display: inline-grid;
+  place-items: center;
+  width: 1.1em;
+  height: 1.1em;
+  margin-left: 0.12em;
+  border-radius: 0.3em;
+  vertical-align: 0.35em;
+  color: var(--accent);
+  opacity: 0.75;
+}
+.rf-linkout:hover {
+  opacity: 1;
+  background: var(--accent-soft);
+}
+
+.rf-table-wrap {
+  margin: 0 0 1.3em;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+}
+.rf-reader table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88em;
+  line-height: 1.5;
+}
+.rf-reader th,
+.rf-reader td {
+  padding: 0.6em 0.9em;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.rf-reader thead th {
+  background: var(--surface-2);
+  font-family: var(--font-sans);
+  font-size: 0.9em;
+  font-weight: 650;
+}
+.rf-reader tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rf-reader hr {
+  border: 0;
+  height: 1px;
+  margin: 2.2em 0;
+  background: var(--line);
+}
+.rf-reader .rf-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.4em auto 0.8em;
+  border-radius: 0.9rem;
+}
+.rf-fnref {
+  font-family: var(--font-sans);
+  font-size: 0.65em;
+  margin-left: 0.1em;
+}
+.rf-fnref a {
+  color: var(--accent);
+}
+.rf-footnotes {
+  margin-top: 2.5em;
+  padding-top: 1em;
+  border-top: 1px solid var(--line);
+  font-size: 0.85em;
+  color: var(--ink-2);
+}
+.rf-footnotes ol {
+  padding-left: 1.3em;
+}
+
+.rf-task {
+  display: inline-grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.45em;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 0.28em;
+  vertical-align: -0.12em;
+}
+.rf-task[data-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Words: clickable, highlighted while spoken. */
+.rf-reader .w {
+  border-radius: 0.28em;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
+}
+@media (hover: hover) {
+  .rf-reader .w:hover {
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 0.1em var(--accent-soft);
+  }
+}
+.rf-reader .w.is-current {
+  background: var(--mark);
+  color: var(--mark-ink);
+  box-shadow:
+    0 0 0 0.13em var(--mark),
+    0 0.35em 1em -0.25em var(--mark-glow);
+}
+.rf-reader .w.is-current .ic {
+  background: transparent;
+}
+.rf-reader .w.is-current .lnk {
+  color: inherit;
+  text-decoration-color: currentColor;
+}
+/* Sentence tint. Browsers with the CSS Custom Highlight API get a
+   ::highlight(rf-sentence) rule injected by highlight-controller.ts (the build's
+   CSS optimizer does not understand that selector yet); others use this class. */
+.rf-reader .w.in-sentence:not(.is-current) {
+  background: var(--sentence);
+}
+
+/* Code blocks are not clickable while they are skipped. */
+.rf-reader[data-skip-code] pre .w {
+  cursor: text;
+}
+.rf-reader[data-skip-code] pre .w:hover {
+  background: none;
+  box-shadow: none;
+}
+
+/* Gutter pointer next to the line being read. */
+.rf-pointer {
+  position: absolute;
+  top: 0;
+  left: -1.15rem;
+  width: 4px;
+  height: 1.5em;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #6366f1, #a855f7);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 220ms ease,
+    opacity 200ms ease;
+}
+.rf-pointer.on {
+  opacity: 1;
+}
+@media (max-width: 640px) {
+  .rf-pointer {
+    left: -0.8rem;
+    width: 3px;
+  }
+}
+
+/* ---------------------------------------------------------------- player */
+
+.rf-player {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  width: min(46rem, calc(100% - 1.5rem));
+  transform: translateX(-50%);
+  border-radius: 1.25rem;
+  background: var(--glass);
+  backdrop-filter: saturate(1.6) blur(18px);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.rf-player-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: calc(var(--player-h) - 4px);
+  padding: 0 0.75rem;
+}
+.rf-progress {
+  position: relative;
+  height: 4px;
+  background: var(--line);
+  cursor: pointer;
+}
+.rf-progress::after {
+  /* larger hit area */
+  content: "";
+  position: absolute;
+  inset: -6px 0 -8px;
+}
+.rf-progress-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left;
+  background: linear-gradient(90deg, #6366f1, #a855f7);
+  transition: transform 300ms linear;
+}
+.rf-play {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+  transition: transform 120ms, background-color 150ms;
+  cursor: pointer;
+}
+.rf-play:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.rf-play:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.rf-play:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .rf-player {
+    bottom: 0;
+    width: 100%;
+    border-radius: 1.1rem 1.1rem 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    /* Flush with the screen edge, where Chrome barely blurs the backdrop:
+       keep text from showing through. */
+    background: var(--glass-strong);
+  }
+  .rf-player-row {
+    padding: 0 0.5rem;
+  }
+}
+
+/* --------------------------------------------------------------- sheets */
+
+.rf-sheet {
+  position: fixed;
+  z-index: 50;
+  width: min(23rem, calc(100% - 1rem));
+  max-height: min(34rem, calc(100dvh - 6rem));
+  overflow-y: auto;
+  padding: 1rem 1.1rem 1.15rem;
+  border-radius: 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow), 0 24px 60px -12px rgb(0 0 0 / 0.25);
+  animation: rf-pop 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.rf-sheet:focus {
+  outline: none;
+}
+.rf-sheet--top {
+  top: calc(3.5rem + env(safe-area-inset-top) + 0.5rem);
+  right: max(0.5rem, calc((100% - 72rem) / 2 + 1rem));
+}
+.rf-sheet--bottom {
+  bottom: calc(var(--player-h) + 1.6rem + env(safe-area-inset-bottom));
+  right: max(0.75rem, calc((100% - 46rem) / 2));
+}
+@media (max-width: 640px) {
+  .rf-sheet--bottom,
+  .rf-sheet--top {
+    left: 0.5rem;
+    right: 0.5rem;
+    width: auto;
+  }
+  .rf-sheet--bottom {
+    bottom: calc(var(--player-h) + 0.6rem + env(safe-area-inset-bottom));
+  }
+}
+@keyframes rf-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+/* ------------------------------------------------------ now-reading caption */
+
+.rf-caption {
+  position: fixed;
+  z-index: 35;
+  left: 50%;
+  bottom: calc(var(--player-h) + 1.5rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: min(40rem, calc(100% - 1.5rem));
+  padding: 0.7rem 0.95rem;
+  border-radius: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow), 0 18px 50px -14px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+  animation: rf-pop 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.rf-caption-arrow {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  animation: rf-nudge 1.6s ease-in-out infinite;
+}
+.rf-caption-label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.rf-caption-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 0.15rem;
+  font-family: var(--font-serif);
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.rf-caption-text .is-past {
+  color: var(--ink-3);
+}
+.rf-caption-text .is-current {
+  border-radius: 0.25em;
+  background: var(--mark);
+  color: var(--mark-ink);
+  box-shadow: 0 0 0 0.12em var(--mark);
+}
+@keyframes rf-nudge {
+  50% {
+    transform: translateY(2px);
+  }
+}
+@media (max-width: 640px) {
+  .rf-caption {
+    bottom: calc(var(--player-h) + 0.6rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------------------------------------------------------- reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
